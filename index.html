@@ -4,8 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-
-  <title>Guard Tour QR Scanner</title>
+  <title>SentinelGuard Patrol Scanner</title>
 
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
@@ -32,6 +31,13 @@
       color: #176b45;
     }
 
+    .note {
+      font-size: 13px;
+      color: #64748b;
+      text-align: center;
+      line-height: 1.5;
+    }
+
     #reader {
       width: 100%;
       margin-top: 18px;
@@ -47,10 +53,20 @@
       color: white;
       font-size: 16px;
       font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
     }
 
     .stop {
       background: #b91c1c;
+    }
+
+    .secondary {
+      background: #475569;
     }
 
     #message {
@@ -60,138 +76,688 @@
       border-radius: 7px;
       overflow-wrap: anywhere;
       text-align: center;
+      line-height: 1.5;
     }
 
-    .note {
-      font-size: 13px;
-      color: #64748b;
-      text-align: center;
+    .success {
+      background: #dcfce7 !important;
+      color: #166534;
+    }
+
+    .error {
+      background: #fee2e2 !important;
+      color: #991b1b;
+    }
+
+    .section {
+      margin-top: 20px;
+      padding: 15px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+
+    video, #photoPreview {
+      width: 100%;
+      max-height: 420px;
+      object-fit: contain;
+      background: #111827;
+      border-radius: 8px;
+      margin-top: 12px;
+    }
+
+    textarea {
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 110px;
+      padding: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-family: Arial, sans-serif;
+      font-size: 15px;
+      resize: vertical;
+    }
+
+    label {
+      display: block;
+      font-weight: bold;
+      margin-top: 14px;
+      margin-bottom: 7px;
+    }
+
+    .hidden {
+      display: none !important;
     }
   </style>
 </head>
 
 <body>
-  <div class="container">
+<div class="container">
 
-    <h2>GUARD TOUR QR SCANNER</h2>
+  <h2>SENTINELGUARD LITE 2026</h2>
+  <p class="note">GUARD PATROL QR SCANNER</p>
 
+  <div id="scanSection">
     <p class="note">
-      Point your cellphone camera at the existing Guard Tour QR code.
+      Point your cellphone camera at the registered checkpoint QR code.
     </p>
 
     <div id="reader"></div>
 
     <button id="startButton" onclick="startScanner()">
-      START CAMERA
+      START QR SCANNER
     </button>
 
-    <button id="stopButton" class="stop"
-      onclick="stopScanner()" hidden>
-      STOP CAMERA
+    <button id="stopButton" class="stop hidden"
+      onclick="stopScanner()">
+      STOP SCANNER
+    </button>
+  </div>
+
+  <div id="captureSection" class="section hidden">
+
+    <h3>Patrol Photo Capture</h3>
+
+    <p class="note">
+      Checkpoint QR captured. Take a new live photo of your current patrol location.
+    </p>
+
+    <button id="startCameraButton" onclick="startCamera()">
+      OPEN LIVE CAMERA
     </button>
 
-    <div id="message">
-      Scanner ready. Press START CAMERA.
+    <div id="cameraSection" class="hidden">
+      <video id="cameraVideo" autoplay playsinline muted></video>
+
+      <button id="captureButton" onclick="capturePhoto()">
+        CAPTURE PHOTO
+      </button>
     </div>
+
+    <div id="previewSection" class="hidden">
+      <p><strong>Captured Patrol Photo</strong></p>
+
+      <img id="photoPreview" alt="Captured patrol photo">
+
+      <p id="photoInfo" class="note"></p>
+
+      <button class="secondary" onclick="retakePhoto()">
+        RETAKE PHOTO
+      </button>
+    </div>
+
+    <label for="remarks">Patrol Remarks</label>
+
+    <textarea
+      id="remarks"
+      maxlength="1000"
+      placeholder="Enter your patrol observations and remarks..."
+      oninput="validateSubmission()"
+    ></textarea>
+
+    <p class="note">
+      Live camera capture is required. Gallery uploads are not accepted.
+      Target photo size: approximately 150 KB.
+    </p>
+
+    <button id="submitButton"
+      onclick="submitPatrolReport()" disabled>
+      SUBMIT PATROL REPORT
+    </button>
+
+    <button class="secondary" onclick="cancelReport()">
+      CANCEL REPORT
+    </button>
 
   </div>
 
-  <script>
-    let scanner = null;
-    let running = false;
-    let scanned = false;
+  <div id="message">
+    Scanner ready. Press START QR SCANNER.
+  </div>
 
-    async function startScanner() {
-      const message = document.getElementById("message");
+</div>
 
-      if (typeof Html5Qrcode === "undefined") {
-        message.textContent =
-          "Scanner library failed to load. Check your internet connection.";
-        return;
-      }
+<script>
+  let scanner = null;
+  let scannerRunning = false;
+  let scanned = false;
 
-      if (running) return;
+  let qrText = '';
+  let cameraStream = null;
+  let capturedPhotoData = '';
+  let submitting = false;
 
-      scanned = false;
+  function showMessage(text, type) {
+    const message = document.getElementById('message');
+
+    message.textContent = text;
+    message.className = type || '';
+  }
+
+
+  // START QR SCANNER
+  async function startScanner() {
+
+    if (typeof Html5Qrcode === 'undefined') {
+      showMessage(
+        'Scanner library failed to load. Check your internet connection.',
+        'error'
+      );
+      return;
+    }
+
+    if (scannerRunning) return;
+
+    scanned = false;
+    qrText = '';
+
+    document.getElementById('startButton').disabled = true;
+
+    try {
+
+      scanner = new Html5Qrcode('reader');
+
+      showMessage(
+        'Requesting camera permission for QR scanning...',
+        ''
+      );
+
+      await scanner.start(
+        { facingMode: 'environment' },
+        {
+          fps: 10,
+          qrbox: { width: 250, height: 250 }
+        },
+        async function(decodedText) {
+
+          if (scanned) return;
+
+          scanned = true;
+          qrText = decodedText;
+
+          showMessage(
+            'QR code captured. Preparing patrol photo...',
+            'success'
+          );
+
+          await stopScanner();
+
+          document.getElementById('scanSection')
+            .classList.add('hidden');
+
+          document.getElementById('captureSection')
+            .classList.remove('hidden');
+
+          showMessage(
+            'QR captured. Open the live camera to continue.',
+            'success'
+          );
+
+        }
+      );
+
+      scannerRunning = true;
+
+      document.getElementById('startButton')
+        .classList.add('hidden');
+
+      document.getElementById('stopButton')
+        .classList.remove('hidden');
+
+      showMessage(
+        'Camera active. Scan your checkpoint QR code.',
+        ''
+      );
+
+    } catch (error) {
+
+      scannerRunning = false;
+
+      document.getElementById('startButton').disabled = false;
+
+      showMessage(
+        'QR CAMERA ERROR: ' + error,
+        'error'
+      );
+
+    }
+  }
+
+
+  // STOP QR SCANNER
+  async function stopScanner() {
+
+    if (scanner && scannerRunning) {
 
       try {
-        scanner = new Html5Qrcode("reader");
-
-        message.textContent =
-          "Requesting camera access. Please allow permission.";
-
-        await scanner.start(
-          { facingMode: "environment" },
-          {
-            fps: 10,
-            qrbox: { width: 250, height: 250 }
-          },
-          function(decodedText) {
-            if (scanned) return;
-
-            scanned = true;
-
-            message.textContent =
-              "QR CODE SCANNED SUCCESSFULLY!";
-
-            sendResult(decodedText);
-          }
-        );
-
-        running = true;
-
-        document.getElementById("startButton").hidden = true;
-        document.getElementById("stopButton").hidden = false;
-
-        message.textContent =
-          "Camera active. Scan your checkpoint QR code.";
-
+        await scanner.stop();
+        await scanner.clear();
       } catch (error) {
-        running = false;
-
-        message.textContent =
-          "CAMERA ERROR: " + error;
+        console.log(error);
       }
+
     }
 
-    async function stopScanner() {
-      if (scanner && running) {
-        try {
-          await scanner.stop();
-          await scanner.clear();
-        } catch (error) {
-          console.log(error);
+    scannerRunning = false;
+
+    document.getElementById('startButton')
+      .classList.remove('hidden');
+
+    document.getElementById('startButton').disabled = false;
+
+    document.getElementById('stopButton')
+      .classList.add('hidden');
+
+  }
+
+
+  // OPEN LIVE CAMERA
+  async function startCamera() {
+
+    if (!navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+
+      showMessage(
+        'Live camera is not supported. Use an updated browser over HTTPS.',
+        'error'
+      );
+
+      return;
+    }
+
+    stopCamera();
+
+    document.getElementById('startCameraButton').disabled = true;
+
+    try {
+
+      cameraStream =
+        await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          }
+        });
+
+      const video =
+        document.getElementById('cameraVideo');
+
+      video.srcObject = cameraStream;
+
+      await video.play();
+
+      document.getElementById('cameraSection')
+        .classList.remove('hidden');
+
+      document.getElementById('previewSection')
+        .classList.add('hidden');
+
+      document.getElementById('startCameraButton')
+        .classList.add('hidden');
+
+      showMessage(
+        'Live camera active. Capture your current patrol photo.',
+        'success'
+      );
+
+    } catch (error) {
+
+      stopCamera();
+
+      document.getElementById('startCameraButton').disabled = false;
+
+      showMessage(
+        'Unable to open live camera. Please allow camera permission and try again.',
+        'error'
+      );
+
+    }
+
+  }
+
+
+  // STOP LIVE CAMERA
+  function stopCamera() {
+
+    if (cameraStream) {
+
+      cameraStream.getTracks().forEach(function(track) {
+        track.stop();
+      });
+
+      cameraStream = null;
+
+    }
+
+    const video =
+      document.getElementById('cameraVideo');
+
+    if (video) {
+      video.srcObject = null;
+    }
+
+  }
+
+
+  // CAPTURE AND COMPRESS PHOTO
+  async function capturePhoto() {
+
+    const video =
+      document.getElementById('cameraVideo');
+
+    if (!cameraStream ||
+        !video.videoWidth ||
+        !video.videoHeight) {
+
+      showMessage(
+        'Camera is not ready. Open the camera again.',
+        'error'
+      );
+
+      return;
+    }
+
+    const captureButton =
+      document.getElementById('captureButton');
+
+    captureButton.disabled = true;
+
+    try {
+
+      const maxWidth = 1200;
+      const maxHeight = 1600;
+      const targetBytes = 150 * 1024;
+
+      const ratio = Math.min(
+        1,
+        maxWidth / video.videoWidth,
+        maxHeight / video.videoHeight
+      );
+
+      let width = Math.round(video.videoWidth * ratio);
+      let height = Math.round(video.videoHeight * ratio);
+
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+
+      canvas.width = width;
+      canvas.height = height;
+
+      let blob = null;
+      let quality = 0.65;
+
+      for (let attempt = 0; attempt < 12; attempt++) {
+
+        context.drawImage(video, 0, 0, width, height);
+
+        blob = await new Promise(function(resolve) {
+          canvas.toBlob(resolve, 'image/jpeg', quality);
+        });
+
+        if (!blob) {
+          throw new Error('Photo compression failed.');
         }
+
+        if (blob.size <= targetBytes) {
+          break;
+        }
+
+        if (quality > 0.35) {
+
+          quality = Math.max(0.30, quality - 0.05);
+
+        } else {
+
+          width = Math.round(width * 0.85);
+          height = Math.round(height * 0.85);
+
+          canvas.width = width;
+          canvas.height = height;
+
+        }
+
       }
 
-      running = false;
+      if (!blob || blob.size > 400 * 1024) {
 
-      document.getElementById("startButton").hidden = false;
-      document.getElementById("stopButton").hidden = true;
-    }
-
-    async function sendResult(qrText) {
-      await stopScanner();
-
-      const message = document.getElementById("message");
-
-      if (window.opener && !window.opener.closed) {
-        window.opener.postMessage(
-          {
-            type: "GUARD_QR_SCANNED",
-            qrText: qrText
-          },
-          "*"
+        throw new Error(
+          'Photo is still too large. Please capture again.'
         );
 
-        message.textContent =
-          "QR result sent to Guard Tour Dashboard. You may close this page.";
-
-      } else {
-        message.textContent =
-          "QR scanned, but Guard Dashboard was not detected. Please reopen the scanner from your dashboard.";
       }
+
+      capturedPhotoData =
+        await new Promise(function(resolve, reject) {
+
+          const reader = new FileReader();
+
+          reader.onload = function() {
+            resolve(reader.result);
+          };
+
+          reader.onerror = function() {
+            reject(new Error('Unable to read captured photo.'));
+          };
+
+          reader.readAsDataURL(blob);
+
+        });
+
+      document.getElementById('photoPreview').src =
+        capturedPhotoData;
+
+      document.getElementById('photoInfo').textContent =
+        'Compressed photo size: ' +
+        Math.round(blob.size / 1024) + ' KB';
+
+      document.getElementById('cameraSection')
+        .classList.add('hidden');
+
+      document.getElementById('previewSection')
+        .classList.remove('hidden');
+
+      stopCamera();
+
+      validateSubmission();
+
+      showMessage(
+        'Photo captured successfully. Enter your patrol remarks.',
+        'success'
+      );
+
+    } catch (error) {
+
+      showMessage(
+        error && error.message
+          ? error.message
+          : 'Unable to capture patrol photo.',
+        'error'
+      );
+
+    } finally {
+
+      captureButton.disabled = false;
+
     }
-  </script>
+
+  }
+
+
+  // RETAKE PHOTO
+  function retakePhoto() {
+
+    capturedPhotoData = '';
+
+    document.getElementById('photoPreview').src = '';
+
+    document.getElementById('previewSection')
+      .classList.add('hidden');
+
+    document.getElementById('submitButton').disabled = true;
+
+    startCamera();
+
+  }
+
+
+  // VALIDATE SUBMISSION
+  function validateSubmission() {
+
+    const remarks =
+      document.getElementById('remarks').value.trim();
+
+    const valid =
+      Boolean(qrText) &&
+      Boolean(capturedPhotoData) &&
+      Boolean(remarks) &&
+      remarks.length <= 1000 &&
+      !submitting;
+
+    document.getElementById('submitButton').disabled = !valid;
+
+    return valid;
+
+  }
+
+
+  // SEND FINAL PATROL REPORT TO DASHBOARD
+  function submitPatrolReport() {
+
+    if (!validateSubmission()) {
+
+      showMessage(
+        'Please complete the QR scan, live photo, and patrol remarks.',
+        'error'
+      );
+
+      return;
+    }
+
+    if (submitting) return;
+
+    if (!window.opener || window.opener.closed) {
+
+      showMessage(
+        'Guard Dashboard was not detected. Reopen this scanner from your Dashboard.',
+        'error'
+      );
+
+      return;
+    }
+
+    submitting = true;
+
+    const button =
+      document.getElementById('submitButton');
+
+    button.disabled = true;
+    button.textContent = 'SENDING PATROL REPORT...';
+
+    const payload = {
+      type: 'GUARD_PATROL_CAPTURED',
+      qrText: qrText,
+      photoData: capturedPhotoData,
+      remarks: document.getElementById('remarks')
+        .value.trim()
+    };
+
+    try {
+
+      // WILDCARD TARGET IS USED HERE.
+      // THE DASHBOARD VALIDATES THE EXACT SENDER ORIGIN.
+      window.opener.postMessage(
+        payload,
+        '*'
+      );
+
+      stopCamera();
+
+      showMessage(
+        'Patrol report sent to Guard Dashboard. Please wait for confirmation there.',
+        'success'
+      );
+
+      button.textContent = 'REPORT SENT';
+
+    } catch (error) {
+
+      submitting = false;
+
+      button.disabled = false;
+
+      button.textContent = 'SUBMIT PATROL REPORT';
+
+      showMessage(
+        'Unable to send report to Dashboard. Please try again.',
+        'error'
+      );
+
+    }
+
+  }
+
+
+  // CANCEL REPORT
+  async function cancelReport() {
+
+    if (submitting) {
+
+      showMessage(
+        'Report is being sent. Please wait.',
+        'error'
+      );
+
+      return;
+    }
+
+    stopCamera();
+
+    qrText = '';
+    capturedPhotoData = '';
+
+    document.getElementById('photoPreview').src = '';
+
+    document.getElementById('photoInfo').textContent = '';
+
+    document.getElementById('remarks').value = '';
+
+    document.getElementById('captureSection')
+      .classList.add('hidden');
+
+    document.getElementById('scanSection')
+      .classList.remove('hidden');
+
+    document.getElementById('cameraSection')
+      .classList.add('hidden');
+
+    document.getElementById('previewSection')
+      .classList.add('hidden');
+
+    document.getElementById('startCameraButton')
+      .classList.remove('hidden');
+
+    document.getElementById('startCameraButton').disabled = false;
+
+    document.getElementById('submitButton').disabled = true;
+
+    document.getElementById('submitButton').textContent =
+      'SUBMIT PATROL REPORT';
+
+    await startScanner();
+
+  }
+
+
+  // CLEAN UP CAMERA WHEN LEAVING PAGE
+  window.addEventListener('beforeunload', function() {
+
+    stopCamera();
+
+  });
+
+</script>
+
 </body>
 </html>
