@@ -106,15 +106,20 @@
       margin-top: 12px;
     }
 
-    textarea {
+    textarea,
+    select {
       box-sizing: border-box;
       width: 100%;
-      min-height: 110px;
       padding: 12px;
       border: 1px solid #cbd5e1;
       border-radius: 7px;
       font-family: Arial, sans-serif;
       font-size: 15px;
+      background: white;
+    }
+
+    textarea {
+      min-height: 110px;
       resize: vertical;
     }
 
@@ -186,28 +191,28 @@
       </button>
     </div>
 
+    <label for="patrolStatus">Patrol Status *</label>
 
-<label for="patrolStatus">Patrol Status</label>
+    <select
+      id="patrolStatus"
+      onchange="validateSubmission()"
+      required
+    >
+      <option value="">Select Patrol Status</option>
+      <option value="NORMAL">NORMAL</option>
+      <option value="WITH FINDINGS">WITH FINDINGS</option>
+      <option value="OTHER (SPECIFY)">OTHER (SPECIFY)</option>
+    </select>
 
-<select
-  id="patrolStatus"
-  onchange="validateSubmission()"
->
-  <option value="">Select Patrol Status</option>
-  <option value="NORMAL">NORMAL</option>
-  <option value="WITH FINDINGS">WITH FINDINGS</option>
-  <option value="OTHER (SPECIFY)">OTHER (SPECIFY)</option>
-</select>
+    <label for="remarks">Patrol Remarks *</label>
 
-<label for="remarks">Patrol Remarks</label>
-
-<textarea
-  id="remarks"
-  maxlength="1000"
-  placeholder="Enter your patrol observations and remarks..."
-  oninput="validateSubmission()"
-></textarea>
-
+    <textarea
+      id="remarks"
+      maxlength="1000"
+      placeholder="Enter your patrol observations and remarks..."
+      oninput="validateSubmission()"
+      required
+    ></textarea>
 
     <p class="note">
       Live camera capture is required. Gallery uploads are not accepted.
@@ -577,7 +582,7 @@
       validateSubmission();
 
       showMessage(
-        'Photo captured successfully. Enter your patrol remarks.',
+        'Photo captured successfully. Select patrol status and enter remarks.',
         'success'
       );
 
@@ -619,12 +624,16 @@
   // VALIDATE SUBMISSION
   function validateSubmission() {
 
+    const patrolStatus =
+      document.getElementById('patrolStatus').value;
+
     const remarks =
       document.getElementById('remarks').value.trim();
 
     const valid =
       Boolean(qrText) &&
       Boolean(capturedPhotoData) &&
+      Boolean(patrolStatus) &&
       Boolean(remarks) &&
       remarks.length <= 1000 &&
       !submitting;
@@ -642,7 +651,7 @@
     if (!validateSubmission()) {
 
       showMessage(
-        'Please complete the QR scan, live photo, and patrol remarks.',
+        'Please complete the QR scan, live photo, patrol status, and remarks.',
         'error'
       );
 
@@ -673,14 +682,13 @@
       type: 'GUARD_PATROL_CAPTURED',
       qrText: qrText,
       photoData: capturedPhotoData,
-      remarks: document.getElementById('remarks')
-        .value.trim()
+      patrolStatus: document.getElementById('patrolStatus').value,
+      remarks: document.getElementById('remarks').value.trim()
     };
 
     try {
 
-      // WILDCARD TARGET IS USED HERE.
-      // THE DASHBOARD VALIDATES THE EXACT SENDER ORIGIN.
+      // DASHBOARD VALIDATES THE SENDER ORIGIN
       window.opener.postMessage(
         payload,
         '*'
@@ -737,6 +745,8 @@
 
     document.getElementById('remarks').value = '';
 
+    document.getElementById('patrolStatus').value = '';
+
     document.getElementById('captureSection')
       .classList.add('hidden');
 
@@ -766,9 +776,7 @@
 
   // CLEAN UP CAMERA WHEN LEAVING PAGE
   window.addEventListener('beforeunload', function() {
-
     stopCamera();
-
   });
 
 </script>
