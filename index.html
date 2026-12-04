@@ -5,7 +5,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SentinelGuard Patrol Scanner</title>
-
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
   <style>
@@ -16,7 +15,6 @@
       padding: 18px;
       color: #1e293b;
     }
-
     .container {
       max-width: 550px;
       margin: auto;
@@ -25,24 +23,14 @@
       border-radius: 12px;
       box-shadow: 0 2px 10px #0002;
     }
-
-    h2 {
-      text-align: center;
-      color: #176b45;
-    }
-
+    h2 { text-align: center; color: #176b45; }
     .note {
       font-size: 13px;
       color: #64748b;
       text-align: center;
       line-height: 1.5;
     }
-
-    #reader {
-      width: 100%;
-      margin-top: 18px;
-    }
-
+    #reader { width: 100%; margin-top: 18px; }
     button {
       width: 100%;
       padding: 14px;
@@ -55,20 +43,9 @@
       font-weight: bold;
       cursor: pointer;
     }
-
-    button:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    .stop {
-      background: #b91c1c;
-    }
-
-    .secondary {
-      background: #475569;
-    }
-
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .stop { background: #b91c1c; }
+    .secondary { background: #475569; }
     #message {
       margin-top: 18px;
       padding: 12px;
@@ -78,17 +55,8 @@
       text-align: center;
       line-height: 1.5;
     }
-
-    .success {
-      background: #dcfce7 !important;
-      color: #166534;
-    }
-
-    .error {
-      background: #fee2e2 !important;
-      color: #991b1b;
-    }
-
+    .success { background: #dcfce7 !important; color: #166534; }
+    .error { background: #fee2e2 !important; color: #991b1b; }
     .section {
       margin-top: 20px;
       padding: 15px;
@@ -96,7 +64,6 @@
       border: 1px solid #e2e8f0;
       border-radius: 8px;
     }
-
     video, #photoPreview {
       width: 100%;
       max-height: 420px;
@@ -105,9 +72,7 @@
       border-radius: 8px;
       margin-top: 12px;
     }
-
-    textarea,
-    select {
+    textarea, select {
       box-sizing: border-box;
       width: 100%;
       padding: 12px;
@@ -117,21 +82,23 @@
       font-size: 15px;
       background: white;
     }
-
-    textarea {
-      min-height: 110px;
-      resize: vertical;
-    }
-
+    textarea { min-height: 110px; resize: vertical; }
     label {
       display: block;
       font-weight: bold;
       margin-top: 14px;
       margin-bottom: 7px;
     }
-
-    .hidden {
-      display: none !important;
+    .hidden { display: none !important; }
+    .gps-box {
+      margin-top: 15px;
+      padding: 12px;
+      border-radius: 7px;
+      background: #e0f2fe;
+      color: #075985;
+      font-size: 13px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
     }
   </style>
 </head>
@@ -153,22 +120,37 @@
       START QR SCANNER
     </button>
 
-    <button id="stopButton" class="stop hidden"
-      onclick="stopScanner()">
+    <button id="stopButton" class="stop hidden" onclick="stopScanner()">
       STOP SCANNER
     </button>
   </div>
 
   <div id="captureSection" class="section hidden">
 
-    <h3>Patrol Photo Capture</h3>
+    <h3>Patrol Report</h3>
 
     <p class="note">
-      Checkpoint QR captured. Take a new live photo of your current patrol location.
+      QR checkpoint captured. GPS location is being recorded.
+    </p>
+
+    <div class="gps-box" id="gpsInfo">
+      GPS: Waiting for location...
+    </div>
+
+    <button id="retryGpsButton" class="secondary"
+      onclick="captureGPS()">
+      RETRY GPS LOCATION
+    </button>
+
+    <h3>Patrol Photo (Optional)</h3>
+
+    <p class="note">
+      Attach a live photo only when there is a concern, issue, or finding.
+      Photo submission is not required.
     </p>
 
     <button id="startCameraButton" onclick="startCamera()">
-      OPEN LIVE CAMERA
+      OPEN LIVE CAMERA (OPTIONAL)
     </button>
 
     <div id="cameraSection" class="hidden">
@@ -181,23 +163,21 @@
 
     <div id="previewSection" class="hidden">
       <p><strong>Captured Patrol Photo</strong></p>
-
       <img id="photoPreview" alt="Captured patrol photo">
-
       <p id="photoInfo" class="note"></p>
 
       <button class="secondary" onclick="retakePhoto()">
         RETAKE PHOTO
       </button>
+
+      <button class="secondary" onclick="removePhoto()">
+        REMOVE PHOTO
+      </button>
     </div>
 
     <label for="patrolStatus">Patrol Status *</label>
 
-    <select
-      id="patrolStatus"
-      onchange="validateSubmission()"
-      required
-    >
+    <select id="patrolStatus" onchange="validateSubmission()" required>
       <option value="">Select Patrol Status</option>
       <option value="NORMAL">NORMAL</option>
       <option value="WITH FINDINGS">WITH FINDINGS</option>
@@ -206,21 +186,17 @@
 
     <label for="remarks">Patrol Remarks *</label>
 
-    <textarea
-      id="remarks"
+    <textarea id="remarks"
       maxlength="1000"
       placeholder="Enter your patrol observations and remarks..."
       oninput="validateSubmission()"
-      required
-    ></textarea>
+      required></textarea>
 
     <p class="note">
-      Live camera capture is required. Gallery uploads are not accepted.
-      Target photo size: approximately 150 KB.
+      GPS capture is automatic. Photo attachment is optional.
     </p>
 
-    <button id="submitButton"
-      onclick="submitPatrolReport()" disabled>
+    <button id="submitButton" onclick="submitPatrolReport()" disabled>
       SUBMIT PATROL REPORT
     </button>
 
@@ -246,22 +222,22 @@
   let capturedPhotoData = '';
   let submitting = false;
 
+  let gpsLatitude = null;
+  let gpsLongitude = null;
+  let gpsAccuracy = null;
+  let gpsCaptureStatus = 'PENDING';
+  let gpsCaptureCompleted = false;
+
   function showMessage(text, type) {
     const message = document.getElementById('message');
-
     message.textContent = text;
     message.className = type || '';
   }
 
-
   // START QR SCANNER
   async function startScanner() {
-
     if (typeof Html5Qrcode === 'undefined') {
-      showMessage(
-        'Scanner library failed to load. Check your internet connection.',
-        'error'
-      );
+      showMessage('Scanner library failed to load. Check your internet connection.', 'error');
       return;
     }
 
@@ -273,221 +249,196 @@
     document.getElementById('startButton').disabled = true;
 
     try {
-
       scanner = new Html5Qrcode('reader');
 
-      showMessage(
-        'Requesting camera permission for QR scanning...',
-        ''
-      );
+      showMessage('Requesting camera permission for QR scanning...', '');
 
       await scanner.start(
         { facingMode: 'environment' },
-        {
-          fps: 10,
-          qrbox: { width: 250, height: 250 }
-        },
+        { fps: 10, qrbox: { width: 250, height: 250 } },
         async function(decodedText) {
-
           if (scanned) return;
 
           scanned = true;
           qrText = decodedText;
 
-          showMessage(
-            'QR code captured. Preparing patrol photo...',
-            'success'
-          );
-
           await stopScanner();
 
-          document.getElementById('scanSection')
-            .classList.add('hidden');
+          document.getElementById('scanSection').classList.add('hidden');
+          document.getElementById('captureSection').classList.remove('hidden');
 
-          document.getElementById('captureSection')
-            .classList.remove('hidden');
+          showMessage('QR captured. Getting GPS location...', 'success');
 
-          showMessage(
-            'QR captured. Open the live camera to continue.',
-            'success'
-          );
-
+          captureGPS();
         }
       );
 
       scannerRunning = true;
 
-      document.getElementById('startButton')
-        .classList.add('hidden');
+      document.getElementById('startButton').classList.add('hidden');
+      document.getElementById('stopButton').classList.remove('hidden');
 
-      document.getElementById('stopButton')
-        .classList.remove('hidden');
-
-      showMessage(
-        'Camera active. Scan your checkpoint QR code.',
-        ''
-      );
+      showMessage('Camera active. Scan your checkpoint QR code.', '');
 
     } catch (error) {
-
       scannerRunning = false;
-
       document.getElementById('startButton').disabled = false;
-
-      showMessage(
-        'QR CAMERA ERROR: ' + error,
-        'error'
-      );
-
+      showMessage('QR CAMERA ERROR: ' + error, 'error');
     }
   }
 
-
   // STOP QR SCANNER
   async function stopScanner() {
-
     if (scanner && scannerRunning) {
-
       try {
         await scanner.stop();
         await scanner.clear();
       } catch (error) {
         console.log(error);
       }
-
     }
 
     scannerRunning = false;
 
-    document.getElementById('startButton')
-      .classList.remove('hidden');
-
+    document.getElementById('startButton').classList.remove('hidden');
     document.getElementById('startButton').disabled = false;
-
-    document.getElementById('stopButton')
-      .classList.add('hidden');
-
+    document.getElementById('stopButton').classList.add('hidden');
   }
 
+  // CAPTURE GPS LOCATION
+  function captureGPS() {
+    const gpsInfo = document.getElementById('gpsInfo');
+    const retryButton = document.getElementById('retryGpsButton');
 
-  // OPEN LIVE CAMERA
+    gpsLatitude = null;
+    gpsLongitude = null;
+    gpsAccuracy = null;
+    gpsCaptureCompleted = false;
+    gpsCaptureStatus = 'PENDING';
+
+    if (!navigator.geolocation) {
+      gpsCaptureCompleted = true;
+      gpsCaptureStatus = 'GPS NOT SUPPORTED';
+      gpsInfo.textContent = 'GPS is not supported by this device/browser. Report may be submitted with GPS unavailable.';
+      validateSubmission();
+      return;
+    }
+
+    retryButton.disabled = true;
+    gpsInfo.textContent = 'Getting GPS location. Please wait and allow location permission...';
+
+    navigator.geolocation.getCurrentPosition(
+      function(position) {
+        gpsLatitude = position.coords.latitude;
+        gpsLongitude = position.coords.longitude;
+        gpsAccuracy = position.coords.accuracy;
+
+        gpsCaptureStatus = 'CAPTURED';
+        gpsCaptureCompleted = true;
+
+        gpsInfo.textContent =
+          'GPS CAPTURED SUCCESSFULLY\n' +
+          'Latitude: ' + gpsLatitude.toFixed(6) + '\n' +
+          'Longitude: ' + gpsLongitude.toFixed(6) + '\n' +
+          'Accuracy: ±' + Math.round(gpsAccuracy) + ' meters';
+
+        retryButton.disabled = false;
+        showMessage('GPS location captured successfully.', 'success');
+        validateSubmission();
+      },
+      function(error) {
+        gpsCaptureCompleted = true;
+        gpsCaptureStatus = 'GPS UNAVAILABLE';
+
+        let reason = 'Unable to obtain GPS location.';
+
+        if (error.code === 1) reason = 'Location permission denied.';
+        if (error.code === 2) reason = 'GPS position unavailable.';
+        if (error.code === 3) reason = 'GPS request timed out.';
+
+        gpsInfo.textContent =
+          'GPS WARNING: ' + reason +
+          ' You may retry or submit with GPS unavailable.';
+
+        retryButton.disabled = false;
+        showMessage(reason + ' You may retry GPS capture.', 'error');
+        validateSubmission();
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 20000,
+        maximumAge: 0
+      }
+    );
+  }
+
+  // OPEN OPTIONAL LIVE CAMERA
   async function startCamera() {
-
     if (!navigator.mediaDevices ||
         !navigator.mediaDevices.getUserMedia) {
-
-      showMessage(
-        'Live camera is not supported. Use an updated browser over HTTPS.',
-        'error'
-      );
-
+      showMessage('Live camera is not supported. Use an updated browser over HTTPS.', 'error');
       return;
     }
 
     stopCamera();
-
     document.getElementById('startCameraButton').disabled = true;
 
     try {
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        }
+      });
 
-      cameraStream =
-        await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: {
-            facingMode: { ideal: 'environment' },
-            width: { ideal: 1920 },
-            height: { ideal: 1080 }
-          }
-        });
-
-      const video =
-        document.getElementById('cameraVideo');
-
+      const video = document.getElementById('cameraVideo');
       video.srcObject = cameraStream;
-
       await video.play();
 
-      document.getElementById('cameraSection')
-        .classList.remove('hidden');
+      document.getElementById('cameraSection').classList.remove('hidden');
+      document.getElementById('previewSection').classList.add('hidden');
+      document.getElementById('startCameraButton').classList.add('hidden');
 
-      document.getElementById('previewSection')
-        .classList.add('hidden');
-
-      document.getElementById('startCameraButton')
-        .classList.add('hidden');
-
-      showMessage(
-        'Live camera active. Capture your current patrol photo.',
-        'success'
-      );
+      showMessage('Live camera active. Capture a photo if there is a concern.', 'success');
 
     } catch (error) {
-
       stopCamera();
-
       document.getElementById('startCameraButton').disabled = false;
-
-      showMessage(
-        'Unable to open live camera. Please allow camera permission and try again.',
-        'error'
-      );
-
+      showMessage('Unable to open live camera. Please allow camera permission and try again.', 'error');
     }
-
   }
-
 
   // STOP LIVE CAMERA
   function stopCamera() {
-
     if (cameraStream) {
-
       cameraStream.getTracks().forEach(function(track) {
         track.stop();
       });
-
       cameraStream = null;
-
     }
 
-    const video =
-      document.getElementById('cameraVideo');
-
-    if (video) {
-      video.srcObject = null;
-    }
-
+    const video = document.getElementById('cameraVideo');
+    if (video) video.srcObject = null;
   }
-
 
   // CAPTURE AND COMPRESS PHOTO
   async function capturePhoto() {
+    const video = document.getElementById('cameraVideo');
 
-    const video =
-      document.getElementById('cameraVideo');
-
-    if (!cameraStream ||
-        !video.videoWidth ||
-        !video.videoHeight) {
-
-      showMessage(
-        'Camera is not ready. Open the camera again.',
-        'error'
-      );
-
+    if (!cameraStream || !video.videoWidth || !video.videoHeight) {
+      showMessage('Camera is not ready. Open the camera again.', 'error');
       return;
     }
 
-    const captureButton =
-      document.getElementById('captureButton');
-
+    const captureButton = document.getElementById('captureButton');
     captureButton.disabled = true;
 
     try {
-
+      const targetBytes = 150 * 1024;
       const maxWidth = 1200;
       const maxHeight = 1600;
-      const targetBytes = 150 * 1024;
 
       const ratio = Math.min(
         1,
@@ -508,191 +459,139 @@
       let quality = 0.65;
 
       for (let attempt = 0; attempt < 12; attempt++) {
-
         context.drawImage(video, 0, 0, width, height);
 
         blob = await new Promise(function(resolve) {
           canvas.toBlob(resolve, 'image/jpeg', quality);
         });
 
-        if (!blob) {
-          throw new Error('Photo compression failed.');
-        }
+        if (!blob) throw new Error('Photo compression failed.');
 
-        if (blob.size <= targetBytes) {
-          break;
-        }
+        if (blob.size <= targetBytes) break;
 
         if (quality > 0.35) {
-
           quality = Math.max(0.30, quality - 0.05);
-
         } else {
-
           width = Math.round(width * 0.85);
           height = Math.round(height * 0.85);
-
           canvas.width = width;
           canvas.height = height;
-
         }
-
       }
 
       if (!blob || blob.size > 400 * 1024) {
-
-        throw new Error(
-          'Photo is still too large. Please capture again.'
-        );
-
+        throw new Error('Photo is still too large. Please capture again.');
       }
 
-      capturedPhotoData =
-        await new Promise(function(resolve, reject) {
+      capturedPhotoData = await new Promise(function(resolve, reject) {
+        const reader = new FileReader();
+        reader.onload = function() { resolve(reader.result); };
+        reader.onerror = function() { reject(new Error('Unable to read captured photo.')); };
+        reader.readAsDataURL(blob);
+      });
 
-          const reader = new FileReader();
-
-          reader.onload = function() {
-            resolve(reader.result);
-          };
-
-          reader.onerror = function() {
-            reject(new Error('Unable to read captured photo.'));
-          };
-
-          reader.readAsDataURL(blob);
-
-        });
-
-      document.getElementById('photoPreview').src =
-        capturedPhotoData;
-
+      document.getElementById('photoPreview').src = capturedPhotoData;
       document.getElementById('photoInfo').textContent =
-        'Compressed photo size: ' +
-        Math.round(blob.size / 1024) + ' KB';
+        'Compressed photo size: ' + Math.round(blob.size / 1024) + ' KB';
 
-      document.getElementById('cameraSection')
-        .classList.add('hidden');
-
-      document.getElementById('previewSection')
-        .classList.remove('hidden');
+      document.getElementById('cameraSection').classList.add('hidden');
+      document.getElementById('previewSection').classList.remove('hidden');
 
       stopCamera();
-
       validateSubmission();
 
-      showMessage(
-        'Photo captured successfully. Select patrol status and enter remarks.',
-        'success'
-      );
+      showMessage('Photo captured successfully.', 'success');
 
     } catch (error) {
-
-      showMessage(
-        error && error.message
-          ? error.message
-          : 'Unable to capture patrol photo.',
-        'error'
-      );
-
+      showMessage(error.message || 'Unable to capture patrol photo.', 'error');
     } finally {
-
       captureButton.disabled = false;
-
     }
-
   }
-
 
   // RETAKE PHOTO
   function retakePhoto() {
+    capturedPhotoData = '';
+    document.getElementById('photoPreview').src = '';
+    document.getElementById('previewSection').classList.add('hidden');
+    startCamera();
+    validateSubmission();
+  }
 
+  // REMOVE OPTIONAL PHOTO
+  function removePhoto() {
     capturedPhotoData = '';
 
     document.getElementById('photoPreview').src = '';
+    document.getElementById('photoInfo').textContent = '';
 
-    document.getElementById('previewSection')
-      .classList.add('hidden');
+    document.getElementById('previewSection').classList.add('hidden');
+    document.getElementById('cameraSection').classList.add('hidden');
 
-    document.getElementById('submitButton').disabled = true;
+    document.getElementById('startCameraButton').classList.remove('hidden');
+    document.getElementById('startCameraButton').disabled = false;
 
-    startCamera();
+    stopCamera();
+    validateSubmission();
 
+    showMessage('Photo removed. You may submit without a photo.', '');
   }
-
 
   // VALIDATE SUBMISSION
   function validateSubmission() {
-
-    const patrolStatus =
-      document.getElementById('patrolStatus').value;
-
-    const remarks =
-      document.getElementById('remarks').value.trim();
+    const patrolStatus = document.getElementById('patrolStatus').value;
+    const remarks = document.getElementById('remarks').value.trim();
 
     const valid =
       Boolean(qrText) &&
-      Boolean(capturedPhotoData) &&
       Boolean(patrolStatus) &&
       Boolean(remarks) &&
       remarks.length <= 1000 &&
+      gpsCaptureCompleted &&
       !submitting;
 
     document.getElementById('submitButton').disabled = !valid;
-
     return valid;
-
   }
-
 
   // SEND FINAL PATROL REPORT TO DASHBOARD
   function submitPatrolReport() {
-
     if (!validateSubmission()) {
-
       showMessage(
-        'Please complete the QR scan, live photo, patrol status, and remarks.',
+        'Please complete the QR scan, GPS capture attempt, patrol status, and remarks.',
         'error'
       );
-
       return;
     }
 
     if (submitting) return;
 
     if (!window.opener || window.opener.closed) {
-
-      showMessage(
-        'Guard Dashboard was not detected. Reopen this scanner from your Dashboard.',
-        'error'
-      );
-
+      showMessage('Guard Dashboard was not detected. Reopen this scanner from your Dashboard.', 'error');
       return;
     }
 
     submitting = true;
 
-    const button =
-      document.getElementById('submitButton');
-
+    const button = document.getElementById('submitButton');
     button.disabled = true;
     button.textContent = 'SENDING PATROL REPORT...';
 
     const payload = {
       type: 'GUARD_PATROL_CAPTURED',
       qrText: qrText,
-      photoData: capturedPhotoData,
+      photoData: capturedPhotoData || '',
       patrolStatus: document.getElementById('patrolStatus').value,
-      remarks: document.getElementById('remarks').value.trim()
+      remarks: document.getElementById('remarks').value.trim(),
+
+      gpsLatitude: gpsLatitude,
+      gpsLongitude: gpsLongitude,
+      gpsAccuracy: gpsAccuracy,
+      gpsCaptureStatus: gpsCaptureStatus
     };
 
     try {
-
-      // DASHBOARD VALIDATES THE SENDER ORIGIN
-      window.opener.postMessage(
-        payload,
-        '*'
-      );
+      window.opener.postMessage(payload, '*');
 
       stopCamera();
 
@@ -704,33 +603,18 @@
       button.textContent = 'REPORT SENT';
 
     } catch (error) {
-
       submitting = false;
-
       button.disabled = false;
-
       button.textContent = 'SUBMIT PATROL REPORT';
 
-      showMessage(
-        'Unable to send report to Dashboard. Please try again.',
-        'error'
-      );
-
+      showMessage('Unable to send report to Dashboard. Please try again.', 'error');
     }
-
   }
-
 
   // CANCEL REPORT
   async function cancelReport() {
-
     if (submitting) {
-
-      showMessage(
-        'Report is being sent. Please wait.',
-        'error'
-      );
-
+      showMessage('Report is being sent. Please wait.', 'error');
       return;
     }
 
@@ -739,46 +623,38 @@
     qrText = '';
     capturedPhotoData = '';
 
+    gpsLatitude = null;
+    gpsLongitude = null;
+    gpsAccuracy = null;
+    gpsCaptureStatus = 'PENDING';
+    gpsCaptureCompleted = false;
+
     document.getElementById('photoPreview').src = '';
-
     document.getElementById('photoInfo').textContent = '';
-
     document.getElementById('remarks').value = '';
-
     document.getElementById('patrolStatus').value = '';
 
-    document.getElementById('captureSection')
-      .classList.add('hidden');
+    document.getElementById('gpsInfo').textContent = 'GPS: Waiting for location...';
 
-    document.getElementById('scanSection')
-      .classList.remove('hidden');
+    document.getElementById('captureSection').classList.add('hidden');
+    document.getElementById('scanSection').classList.remove('hidden');
 
-    document.getElementById('cameraSection')
-      .classList.add('hidden');
+    document.getElementById('cameraSection').classList.add('hidden');
+    document.getElementById('previewSection').classList.add('hidden');
 
-    document.getElementById('previewSection')
-      .classList.add('hidden');
-
-    document.getElementById('startCameraButton')
-      .classList.remove('hidden');
-
+    document.getElementById('startCameraButton').classList.remove('hidden');
     document.getElementById('startCameraButton').disabled = false;
 
     document.getElementById('submitButton').disabled = true;
-
-    document.getElementById('submitButton').textContent =
-      'SUBMIT PATROL REPORT';
+    document.getElementById('submitButton').textContent = 'SUBMIT PATROL REPORT';
 
     await startScanner();
-
   }
-
 
   // CLEAN UP CAMERA WHEN LEAVING PAGE
   window.addEventListener('beforeunload', function() {
     stopCamera();
   });
-
 </script>
 
 </body>
